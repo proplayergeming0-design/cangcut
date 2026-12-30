@@ -1,0 +1,49 @@
+name: Build APK CangCut
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.101.0
+  GH_TOKEN: ${{ github.token }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  android:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Buka kode sumber
+        run: unzip -q cangcut-sumber.zip
+      - name: Bahan
+        working-directory: cangcut
+        run: |
+          TAG=$(python -c 'import json; print(json.load(open("alat/bahan.json"))["tag"])')
+          gh release download "$TAG" -R thumanggors/cancut -p cancut-bahan.zip -D target
+          python alat/bahan.py buka target/cancut-bahan.zip
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Alat Android
+        run: |
+          rustup target add aarch64-linux-android
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" > /dev/null
+          echo "CANCUT_SDK=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "CANCUT_JDK=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Buat dan tandatangani APK
+        working-directory: cangcut
+        env:
+          ANDROID_P12: ${{ secrets.ANDROID_P12 }}
+          ANDROID_SANDI: ${{ secrets.ANDROID_SANDI }}
+        run: |
+          mkdir -p rahasia
+          printf '%s' "$ANDROID_P12" | base64 -d > rahasia/android.p12
+          printf '%s' "$ANDROID_SANDI" > rahasia/android-sandi.txt
+          python android/buat.py --tanpa-daftar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CangCut-APK
+          path: cangcut/dist/*.apk
+          if-no-files-found: error
