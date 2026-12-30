@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Buka kode sumber
-        run: unzip -q cangcut-sumber.zip
+        run: 7z x cangcut-sumber.zip -y
       - name: Bahan
         working-directory: cangcut
         run: |
